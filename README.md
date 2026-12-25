@@ -22,7 +22,7 @@
 |---|---|
 | 工程骨架（路由/守卫/权限矩阵/HTTP/会话/设计令牌/公共组件/CI） | 已完成（M0） |
 | 登录、用户管理、顾客管理、服务项目、资源管理、排班管理、日历与时段、角色管理 | 已完成，接真实接口 |
-| 预约单（列表 + 详情 + 核销） | 已完成，接真实接口 |
+| 预约单（列表 + 详情 + 核销 + 代客创建） | 已完成，接真实接口 |
 | 工作台、定金流水、审计日志 | 占位页，按 §13 路线图推进 |
 
 ## 2. 技术栈
@@ -102,7 +102,7 @@ beauty-salon-front/
     │   ├── schedule/              # 已实现：排班 CRUD、批量排班、时段库存锁定/释放
     │   ├── calendar/              # 已实现：日视图泳道、周视图汇总、时段锁定/释放
     │   ├── role/                  # 已实现：角色字典 CRUD + 内置权限矩阵（只读）
-    │   ├── reservation/           # 已实现：预约单检索、详情与核销
+    │   ├── reservation/           # 已实现：预约单检索、详情、核销与代客创建
     │   ├── dashboard/ deposit/ audit/   # 占位页
     │   └── error/                 # Forbidden / NotFound / RouteError
     ├── router/
@@ -243,12 +243,12 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | 资源 | `GET/POST /admin/resources`、`GET /admin/resources/staff-candidates`、`PUT/DELETE /admin/resources/{id}` | 查询 `page,size,keyword,type,status`；`type` 为 `STAFF`/`ROOM`；技师必须绑定本商户非管理员用户（候选接口已过滤），名称留空默认取用户姓名；已被排班/库存/预约引用时不可删除 |
 | 排班/时段 | `GET/POST /admin/schedules`、`POST /admin/schedules/batch`、`POST /admin/schedules/batch-delete`、`PUT/DELETE /admin/schedules/{id}`、`GET /admin/schedules/{id}/slots`、`POST /admin/slots/{id}/lock`、`POST /admin/slots/{id}/unlock` | 查询 `page,size,resourceId,startDate,endDate,status`；保存按 `slotMinutes` 生成时段库存；同资源同日窗口不可重叠；已有预约占用时禁止改时间/步长及删除；批量最长 90 天、按 `weekdays`（1=周一…7=周日）过滤；批量删除逐条处理，占用/不存在/有预约历史的跳过并返回原因 |
 | 日历 | `GET /admin/calendar`、`GET /admin/slots` | 日历按天汇总排班数/时段数/容量/已用/可售/锁定；slots 查询 `page,size,resourceId,startDate,endDate,status`，日视图一次取回当天全部时段 |
+| 预约 | `GET /admin/reservations`、`GET /admin/reservations/{id}`、`GET /admin/reservations/customers`、`GET /admin/reservations/service-items`、`POST /admin/reservations`、`POST /admin/reservations/verify` | 查询 `page,size,status,verifyCode,keyword,startDate,endDate`；`GET /admin/reservations/customers` 按 `keyword` 模糊搜索顾客（手机号/姓名，最多 20 条，返回 `customerId/phone/nickname/status`）供代客创建下拉选择；`GET /admin/reservations/service-items` 列出当前商户全部上架服务项目（不分页，`keyword` 可选）供代客创建下拉选择；`POST /admin/reservations` 为员工/管理员按顾客手机号代客创建预约（顾客须已注册且启用，服务项目/时段须属本商户；普通预约生成待支付定金、疗程预约免定金直接确认，并写 `CREATE_RESERVATION` 审计日志）；核销仅限 `CONFIRMED → COMPLETED` |
 
 ### 5.6 规划接口（占位页对应，以后端契约为准）
 
 | 模块 | 接口（前缀 `/merchant`） |
 |---|---|
-| 预约 | `GET /reservations`、`GET /reservations/{id}`、`POST /reservations`（代客下单）、`POST /reservations/{id}/cancel`、`POST /reservations/{id}/checkin` |
 | 定金流水 | `GET /deposits`、`GET /deposits/{id}` |
 | 审计 | `GET /audit-logs` |
 | 工作台 | `GET /dashboard/today` |

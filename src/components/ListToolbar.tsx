@@ -9,6 +9,8 @@ export interface ListToolbarProps {
   onRefresh: () => void
   refreshing?: boolean
   placeholder?: string
+  /** 搜索框宽度（px），默认 300；占位提示较长时可调宽 */
+  inputWidth?: number
   /** 搜索框左侧的额外筛选项（如角色下拉） */
   children?: ReactNode
 }
@@ -21,6 +23,7 @@ export function ListToolbar({
   onRefresh,
   refreshing,
   placeholder = '搜索关键字',
+  inputWidth = 300,
   children,
 }: ListToolbarProps) {
   return (
@@ -29,7 +32,7 @@ export function ListToolbar({
         {children}
         <Input.Search
           allowClear
-          className="w-[300px]"
+          style={{ width: inputWidth }}
           placeholder={placeholder}
           value={value}
           onChange={(event) => onChange(event.target.value)}

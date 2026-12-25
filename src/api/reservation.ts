@@ -76,6 +76,74 @@ export interface ReservationVerifyResult {
   verifiedAt: string
 }
 
+/** 后台代客创建预约请求 */
+export interface AdminReservationCreatePayload {
+  customerPhone: string
+  serviceItemId: string
+  slotId: string
+  isCourse: boolean
+}
+
+/** 后端 ReservationCreateResponse（Long 已序列化为字符串） */
+interface ReservationCreateDto {
+  reservationId: string
+  reservationNo: string
+  status: string
+  verifyCode: string | null
+  isCourse: boolean
+  depositCents: string
+  paymentRequired: boolean
+  appointmentTime: string
+  resourceName: string | null
+}
+
+export interface ReservationCreateResult {
+  reservationId: string
+  reservationNo: string
+  status: ReservationStatus
+  verifyCode: string
+  isCourse: boolean
+  depositCents: number
+  paymentRequired: boolean
+  appointmentTime: string
+  resourceName: string
+}
+
+/** 后端代客创建顾客候选项（Long 已序列化为字符串） */
+interface ReservationCustomerOptionDto {
+  customerId: string
+  phone: string
+  nickname: string | null
+  status: number
+}
+
+export interface ReservationCustomerOption {
+  customerId: string
+  phone: string
+  nickname: string
+  /** 1 启用 / 0 停用 */
+  status: number
+}
+
+/** 后端代客创建服务项目候选项（Long 已序列化为字符串） */
+interface ReservationServiceItemOptionDto {
+  serviceItemId: string
+  name: string
+  category: string | null
+  durationMinutes: number
+  priceCents: string
+  depositCents: string
+}
+
+export interface ReservationServiceItemOption {
+  id: string
+  name: string
+  category: string
+  durationMinutes: number
+  priceCents: number
+  depositCents: number
+}
+
 function toNumber(value: string | null): number | null {
   return value === null || value === '' ? null : Number(value)
 }
@@ -135,4 +203,55 @@ export async function verifyReservation(verifyCode: string): Promise<Reservation
     verifyCode,
   })
   return { ...dto, status: dto.status as ReservationStatus }
+}
+
+/** 代客创建预约：按手机号或姓名搜索顾客（最多返回 20 条） */
+export async function searchReservationCustomers(
+  keyword: string,
+): Promise<ReservationCustomerOption[]> {
+  const records = await http.get<ReservationCustomerOptionDto[]>(
+    '/admin/reservations/customers',
+    { query: { keyword } },
+  )
+  return records.map((dto) => ({
+    customerId: dto.customerId,
+    phone: dto.phone,
+    nickname: dto.nickname ?? '',
+    status: dto.status,
+  }))
+}
+
+/** 代客创建预约：当前商户全部上架服务项目（不分页） */
+export async function searchReservableServiceItems(
+  keyword?: string,
+): Promise<ReservationServiceItemOption[]> {
+  const records = await http.get<ReservationServiceItemOptionDto[]>(
+    '/admin/reservations/service-items',
+    { query: { keyword } },
+  )
+  return records.map((dto) => ({
+    id: dto.serviceItemId,
+    name: dto.name,
+    category: dto.category ?? '',
+    durationMinutes: dto.durationMinutes,
+    priceCents: Number(dto.priceCents),
+    depositCents: Number(dto.depositCents),
+  }))
+}
+
+export async function createReservationForCustomer(
+  payload: AdminReservationCreatePayload,
+): Promise<ReservationCreateResult> {
+  const dto = await http.post<ReservationCreateDto>('/admin/reservations', payload)
+  return {
+    reservationId: dto.reservationId,
+    reservationNo: dto.reservationNo,
+    status: dto.status as ReservationStatus,
+    verifyCode: dto.verifyCode ?? '',
+    isCourse: dto.isCourse,
+    depositCents: Number(dto.depositCents),
+    paymentRequired: dto.paymentRequired,
+    appointmentTime: dto.appointmentTime,
+    resourceName: dto.resourceName ?? '',
+  }
 }

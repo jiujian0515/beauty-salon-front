@@ -9,6 +9,7 @@ import { RESOURCE_TYPE_META, SERVICE_CATEGORY_META } from '@/constants/status'
 import { RESERVATION_STATUS, isServiceCategory } from '@/types/domain'
 import { dayjs, formatDateTime } from '@/utils/datetime'
 import { maskPhone } from '@/utils/format'
+import { CreateReservationModal } from './components/CreateReservationModal'
 import { VerifyReservationModal } from './components/VerifyReservationModal'
 import { useReservationListPage } from './hooks'
 
@@ -30,6 +31,7 @@ export default function ReservationListPage() {
   const navigate = useNavigate()
   const list = useReservationListPage()
   const [verifyOpen, setVerifyOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
 
   const { startDate, endDate } = list.params.filters
   const rangeValue: [Dayjs, Dayjs] | null =
@@ -169,9 +171,12 @@ export default function ReservationListPage() {
         title="预约单"
         description="按状态、预约日期与关键字（预约号 / 核销码 / 顾客手机号或昵称）检索预约，到店后核销。核销仅限「待服务」的预约。"
         extra={
-          <Button type="primary" onClick={() => setVerifyOpen(true)}>
-            核销预约
-          </Button>
+          <Space>
+            <Button onClick={() => setCreateOpen(true)}>代客创建</Button>
+            <Button type="primary" onClick={() => setVerifyOpen(true)}>
+              核销预约
+            </Button>
+          </Space>
         }
       />
 
@@ -190,6 +195,7 @@ export default function ReservationListPage() {
           onRefresh={() => void list.refetch()}
           refreshing={list.isFetching && !list.isLoading}
           placeholder="搜索预约号、核销码、顾客手机号或昵称"
+          inputWidth={420}
         >
           <DatePicker.RangePicker
             value={rangeValue}
@@ -221,6 +227,12 @@ export default function ReservationListPage() {
         open={verifyOpen}
         onSuccess={() => void list.refetch()}
         onClose={() => setVerifyOpen(false)}
+      />
+
+      <CreateReservationModal
+        open={createOpen}
+        onSuccess={() => void list.refetch()}
+        onClose={() => setCreateOpen(false)}
       />
     </div>
   )
