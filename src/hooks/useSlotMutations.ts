@@ -36,6 +36,7 @@ function useSlotStatusMutation(targetStatus: number) {
       void queryClient.invalidateQueries({ queryKey: ['slots'] })
       void queryClient.invalidateQueries({ queryKey: ['schedules'] })
       void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
 }

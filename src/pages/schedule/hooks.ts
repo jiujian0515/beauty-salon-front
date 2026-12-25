@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/queryClient'
 import {
   batchCreateSchedules,
@@ -14,8 +14,16 @@ import type {
   ScheduleCreatePayload,
   ScheduleUpdatePayload,
 } from '@/api/schedule'
-import { useInvalidate } from '@/hooks/useInvalidate'
 import { useListPage } from '@/hooks/useListPage'
+
+/** 排班变更会影响今日时段库存与今日概览，统一失效相关查询 */
+function useScheduleInvalidation() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['schedules'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  }
+}
 
 /** 排班分页列表：资源、日期区间、状态筛选全部同步到 URL */
 export function useScheduleListPage() {
@@ -42,7 +50,7 @@ export function useScheduleListPage() {
   })
 }
 
-/** 资源下拉：一次取前 100 条，资源变更后随 `resources` 根 key 一起失效 */
+/** 资源下拉：一次取�?100 条，资源变更后随 `resources` �?key 一起失�?*/
 export { useResourceOptions, useResourceSelectOptions } from '@/hooks/useResourceOptions'
 
 export function useScheduleSlots(scheduleId: string | null, enabled: boolean) {
@@ -54,7 +62,7 @@ export function useScheduleSlots(scheduleId: string | null, enabled: boolean) {
 }
 
 export function useCreateSchedule() {
-  const invalidate = useInvalidate('schedules')
+  const invalidate = useScheduleInvalidation()
   return useMutation({
     mutationFn: (payload: ScheduleCreatePayload) => createSchedule(payload),
     onSuccess: invalidate,
@@ -62,7 +70,7 @@ export function useCreateSchedule() {
 }
 
 export function useBatchCreateSchedules() {
-  const invalidate = useInvalidate('schedules')
+  const invalidate = useScheduleInvalidation()
   return useMutation({
     mutationFn: (payload: ScheduleBatchCreatePayload) => batchCreateSchedules(payload),
     onSuccess: invalidate,
@@ -70,7 +78,7 @@ export function useBatchCreateSchedules() {
 }
 
 export function useUpdateSchedule() {
-  const invalidate = useInvalidate('schedules')
+  const invalidate = useScheduleInvalidation()
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: ScheduleUpdatePayload }) =>
       updateSchedule(id, payload),
@@ -79,7 +87,7 @@ export function useUpdateSchedule() {
 }
 
 export function useDeleteSchedule() {
-  const invalidate = useInvalidate('schedules')
+  const invalidate = useScheduleInvalidation()
   return useMutation({
     mutationFn: (id: string) => deleteSchedule(id),
     onSuccess: invalidate,
@@ -87,7 +95,7 @@ export function useDeleteSchedule() {
 }
 
 export function useBatchDeleteSchedules() {
-  const invalidate = useInvalidate('schedules')
+  const invalidate = useScheduleInvalidation()
   return useMutation({
     mutationFn: (ids: string[]) => batchDeleteSchedules(ids),
     onSuccess: invalidate,

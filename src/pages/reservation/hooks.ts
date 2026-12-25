@@ -55,10 +55,14 @@ export function useReservationDetail(id: string | null) {
 }
 
 export function useVerifyReservation() {
-  const invalidate = useInvalidate('reservations')
+  const invalidateReservations = useInvalidate('reservations')
+  const invalidateDashboard = useInvalidate('dashboard')
   return useMutation({
     mutationFn: (verifyCode: string) => verifyReservation(verifyCode),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      void invalidateReservations()
+      void invalidateDashboard()
+    },
   })
 }
 
@@ -107,11 +111,12 @@ export function useCreateReservationForCustomer() {
   return useMutation({
     mutationFn: (payload: AdminReservationCreatePayload) => createReservationForCustomer(payload),
     onSuccess: () => {
-      // 新建预约会占用时段库存，同时影响预约列表、日历与排班统计
+      // 新建预约会占用时段库存，同时影响预约列表、日历、排班与今日概览
       void queryClient.invalidateQueries({ queryKey: ['reservations'] })
       void queryClient.invalidateQueries({ queryKey: ['slots'] })
       void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       void queryClient.invalidateQueries({ queryKey: ['schedules'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
 }

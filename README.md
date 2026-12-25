@@ -25,7 +25,7 @@
 | 预约单（列表 + 详情 + 核销 + 代客创建） | 已完成，接真实接口 |
 | 定金流水 | 已完成，接真实接口 |
 | 审计日志 | 已完成，接真实接口 |
-| 工作台 | 占位页，按 §13 路线图推进 |
+| 工作台 | 已完成，接真实接口 |
 
 ## 2. 技术栈
 
@@ -107,7 +107,7 @@ beauty-salon-front/
     │   ├── reservation/           # 已实现：预约单检索、详情、核销与代客创建
     │   ├── deposit/               # 已实现：定金流水检索、期间小计、行展开预约摘要（只读）
     │   ├── audit/                 # 已实现：审计日志检索与详情抽屉（只读）
-    │   ├── dashboard/             # 占位页
+    │   ├── dashboard/             # 已实现：今日概览指标、待处理清单、余量紧张时段
     │   └── error/                 # Forbidden / NotFound / RouteError
     ├── router/
     │   ├── index.tsx              #   路由表 + 懒加载 + errorElement
@@ -250,12 +250,9 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | 预约 | `GET /admin/reservations`、`GET /admin/reservations/{id}`、`GET /admin/reservations/customers`、`GET /admin/reservations/service-items`、`POST /admin/reservations`、`POST /admin/reservations/verify` | 查询 `page,size,status,verifyCode,keyword,startDate,endDate`；`GET /admin/reservations/customers` 按 `keyword` 模糊搜索顾客（手机号/姓名，最多 20 条，返回 `customerId/phone/nickname/status`）供代客创建下拉选择；`GET /admin/reservations/service-items` 列出当前商户全部上架服务项目（不分页，`keyword` 可选）供代客创建下拉选择；`POST /admin/reservations` 为员工/管理员按顾客手机号代客创建预约（顾客须已注册且启用，服务项目/时段须属本商户；普通预约生成待支付定金、疗程预约免定金直接确认，并写 `CREATE_RESERVATION` 审计日志）；核销仅限 `CONFIRMED → COMPLETED` |
 | 定金流水 | `GET /admin/deposit-transactions`、`GET /admin/deposit-transactions/{id}` | 仅 ADMIN，查询 `page,size,status,keyword,startDate,endDate`；`status` 为 `PENDING/SUCCESS/FAILED/EXPIRED/REFUNDED`，`keyword` 匹配支付订单号/平台交易号/预约单号/顾客手机号/昵称，`startDate`/`endDate` 按流水创建日期筛选；返回流水分页及关联预约/顾客/服务信息，金额为整数分 |
 | 审计日志 | `GET /admin/audit-logs` | 仅 ADMIN、只读；查询 `page,size,action,actorId,targetType,targetId,startDate,endDate`；`action`/`targetType` 忽略大小写精确匹配，日期范围含起止当天，按创建时间倒序；返回日志字段（Long 转字符串），不提供修改或删除接口 |
+| 工作台 | `GET /admin/dashboard` | STAFF/ADMIN；返回今日（Asia/Shanghai）概览：预约总数、待支付、待服务、完成、取消、退款、定金收入（分）与可售/已占用/锁定时段数；Long 与基本类型 `long` 均序列化为字符串，DTO 层转 `number` |
 
-### 5.6 规划接口（占位页对应，以后端契约为准）
-
-| 模块 | 接口（前缀 `/merchant`） |
-|---|---|
-| 工作台 | `GET /dashboard/today` |
+### 5.6 接口变更约定
 
 契约变更流程：后端改 → Apifox 更新 → `types/` + `api/` 同步 → 联调确认后合并。DTO 与 ViewModel 的转换集中在 `api/*`（金额转整数分、时间归一、字段名适配），页面只消费 ViewModel。
 
@@ -352,7 +349,7 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | 顾客管理 | `/customers` | 已实现 | 顾客独立账号体系：关键字（姓名/手机号）；新增/编辑抽屉、启用/停用开关（停用二次确认）、重置密码弹窗、逻辑删除；顾客全局共享，不绑商户 |
 | 服务项目 | `/services` | 已实现 | 关键字 + 上下架筛选；列表展示时长、价格、定金（`MoneyText`/`DurationText`）；抽屉表单录入（元→分）；上下架开关（下架二次确认）、删除二次确认 |
 | 角色管理 | `/roles` | 已实现 | 角色字典 CRUD（内置角色禁删、仍有用户时拒绝）；下方「内置角色权限范围」表只读展示 `ROLE_PERMISSIONS` 常量矩阵 |
-| 工作台 | `/dashboard` | 占位 | 指标卡 + 余量紧张时段 + 待处理清单，60s 轮询 |
+| 工作台 | `/dashboard` | 已实现 | 四项指标卡（今日预约 / 待到店 / 已完成 / 定金收入，金额整数分格式化）、今日时段库存汇总（可售 / 已占用 / 已锁定）；待支付与待确认核销清单（取当日各前 5 条，可跳转预约详情或查看当日全部）；余量紧张时段（余量 ≤ 2 或占用 ≥ 75%，跳转当日日历并定位资源）；60 秒轮询、页面隐藏暂停、手动刷新；预约/核销/时段/排班变更时联动失效 |
 | 日历 | `/calendar` | 已实现 | 日视图（时间轴 × 资源泳道，按时段余量着色，点击打开时段抽屉锁定/释放，锁定/释放乐观更新 + 失败回滚）；周视图（7 天排班与可售汇总，点击进入当天）；日期/视图/资源筛选写入 URL；30 秒轮询且页面隐藏时暂停，回到页面自动刷新 |
 | 排班 | `/schedules` | 已实现 | 资源/日期区间/状态筛选（写入 URL）；新增/编辑窗口抽屉（资源、日期、起止时间、容量、拆分步长、状态），保存提示生成时段数；批量排班（日期范围 + 重复星期，返回成功/跳过明细）；多选批量删除（跳过有预约占用的并返回原因）；时段抽屉查看库存并锁定/释放；已有预约占用时禁用时间字段并引导改状态 |
 | 资源 | `/resources` | 已实现 | 技师/床位 Tab（类型写入 URL）；关键字 + 启停筛选；技师列表展示绑定用户；抽屉表单（类型创建后不可修改，技师从候选用下拉绑定、名称可留空默认取用户姓名，床位名称必填）；启停开关（停用二次确认）、删除二次确认（被引用时后端拒绝并提示） |
@@ -430,7 +427,7 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | M2 排班 | 排班列表与表单、批量排班、批量删除、生成结果反馈、时段库存查看与锁定/释放（已完成） |
 | M3 日历核心 | 日视图（泳道 + 槽位 + 抽屉）、锁定/释放、周视图简化版（已完成）；槽位关联预约待预约接口就绪后补充 |
 | M4 预约闭环 | 列表、详情、核销（两种模式）、取消退款、代客下单 |
-| M5 流水与审计 | 定金流水、审计日志（已完成）；工作台待实现 |
+| M5 流水与审计 | 定金流水、审计日志、工作台（已完成） |
 | M6 联调验收 | 真实接口联调、性能与安全收口、部署上线 |
 
 待确认（前端临时取向）：
