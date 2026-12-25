@@ -82,6 +82,43 @@ export function isDepositStatus(value: string | null | undefined): value is Depo
   return value !== null && value !== undefined && value in DEPOSIT_STATUS_MAP
 }
 
+/** 审计日志动作 code：与后端 audit_log.action 写入值保持一致 */
+export const AUDIT_ACTION = {
+  CREATE_RESERVATION: 'CREATE_RESERVATION',
+  PAY_RESERVATION: 'PAY_RESERVATION',
+  CANCEL_RESERVATION: 'CANCEL_RESERVATION',
+  VERIFY_RESERVATION: 'VERIFY_RESERVATION',
+} as const
+
+export type AuditAction = (typeof AUDIT_ACTION)[keyof typeof AUDIT_ACTION]
+
+const AUDIT_ACTION_MAP: Record<AuditAction, true> = {
+  CREATE_RESERVATION: true,
+  PAY_RESERVATION: true,
+  CANCEL_RESERVATION: true,
+  VERIFY_RESERVATION: true,
+}
+
+/** 判断后端返回的动作是否为已定义 code（未知动作按原始 code 展示，不做丢弃） */
+export function isAuditAction(value: string | null | undefined): value is AuditAction {
+  return value !== null && value !== undefined && value in AUDIT_ACTION_MAP
+}
+
+/** 审计日志目标类型：与后端 audit_log.target_type 写入值保持一致 */
+export const AUDIT_TARGET_TYPE = {
+  RESERVATION: 'RESERVATION',
+} as const
+
+export type AuditTargetType = (typeof AUDIT_TARGET_TYPE)[keyof typeof AUDIT_TARGET_TYPE]
+
+const AUDIT_TARGET_TYPE_MAP: Record<AuditTargetType, true> = {
+  RESERVATION: true,
+}
+
+export function isAuditTargetType(value: string | null | undefined): value is AuditTargetType {
+  return value !== null && value !== undefined && value in AUDIT_TARGET_TYPE_MAP
+}
+
 export type ReservationAction = 'view' | 'checkin' | 'checkin-force' | 'cancel'
 
 export type SlotState = 'available' | 'full' | 'locked' | 'tooSoon' | 'past'
