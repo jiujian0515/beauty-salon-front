@@ -23,7 +23,8 @@
 | 工程骨架（路由/守卫/权限矩阵/HTTP/会话/设计令牌/公共组件/CI） | 已完成（M0） |
 | 登录、用户管理、顾客管理、服务项目、资源管理、排班管理、日历与时段、角色管理 | 已完成，接真实接口 |
 | 预约单（列表 + 详情 + 核销 + 代客创建） | 已完成，接真实接口 |
-| 工作台、定金流水、审计日志 | 占位页，按 §13 路线图推进 |
+| 定金流水 | 已完成，接真实接口 |
+| 工作台、审计日志 | 占位页，按 §13 路线图推进 |
 
 ## 2. 技术栈
 
@@ -103,7 +104,8 @@ beauty-salon-front/
     │   ├── calendar/              # 已实现：日视图泳道、周视图汇总、时段锁定/释放
     │   ├── role/                  # 已实现：角色字典 CRUD + 内置权限矩阵（只读）
     │   ├── reservation/           # 已实现：预约单检索、详情、核销与代客创建
-    │   ├── dashboard/ deposit/ audit/   # 占位页
+    │   ├── deposit/               # 已实现：定金流水检索、期间小计、行展开预约摘要（只读）
+    │   ├── dashboard/ audit/      # 占位页
     │   └── error/                 # Forbidden / NotFound / RouteError
     ├── router/
     │   ├── index.tsx              #   路由表 + 懒加载 + errorElement
@@ -244,12 +246,12 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | 排班/时段 | `GET/POST /admin/schedules`、`POST /admin/schedules/batch`、`POST /admin/schedules/batch-delete`、`PUT/DELETE /admin/schedules/{id}`、`GET /admin/schedules/{id}/slots`、`POST /admin/slots/{id}/lock`、`POST /admin/slots/{id}/unlock` | 查询 `page,size,resourceId,startDate,endDate,status`；保存按 `slotMinutes` 生成时段库存；同资源同日窗口不可重叠；已有预约占用时禁止改时间/步长及删除；批量最长 90 天、按 `weekdays`（1=周一…7=周日）过滤；批量删除逐条处理，占用/不存在/有预约历史的跳过并返回原因 |
 | 日历 | `GET /admin/calendar`、`GET /admin/slots` | 日历按天汇总排班数/时段数/容量/已用/可售/锁定；slots 查询 `page,size,resourceId,startDate,endDate,status`，日视图一次取回当天全部时段 |
 | 预约 | `GET /admin/reservations`、`GET /admin/reservations/{id}`、`GET /admin/reservations/customers`、`GET /admin/reservations/service-items`、`POST /admin/reservations`、`POST /admin/reservations/verify` | 查询 `page,size,status,verifyCode,keyword,startDate,endDate`；`GET /admin/reservations/customers` 按 `keyword` 模糊搜索顾客（手机号/姓名，最多 20 条，返回 `customerId/phone/nickname/status`）供代客创建下拉选择；`GET /admin/reservations/service-items` 列出当前商户全部上架服务项目（不分页，`keyword` 可选）供代客创建下拉选择；`POST /admin/reservations` 为员工/管理员按顾客手机号代客创建预约（顾客须已注册且启用，服务项目/时段须属本商户；普通预约生成待支付定金、疗程预约免定金直接确认，并写 `CREATE_RESERVATION` 审计日志）；核销仅限 `CONFIRMED → COMPLETED` |
+| 定金流水 | `GET /admin/deposit-transactions`、`GET /admin/deposit-transactions/{id}` | 仅 ADMIN，查询 `page,size,status,keyword,startDate,endDate`；`status` 为 `PENDING/SUCCESS/FAILED/EXPIRED/REFUNDED`，`keyword` 匹配支付订单号/平台交易号/预约单号/顾客手机号/昵称，`startDate`/`endDate` 按流水创建日期筛选；返回流水分页及关联预约/顾客/服务信息，金额为整数分 |
 
 ### 5.6 规划接口（占位页对应，以后端契约为准）
 
 | 模块 | 接口（前缀 `/merchant`） |
 |---|---|
-| 定金流水 | `GET /deposits`、`GET /deposits/{id}` |
 | 审计 | `GET /audit-logs` |
 | 工作台 | `GET /dashboard/today` |
 
@@ -354,7 +356,7 @@ GET 超时 10s、写操作 20s；`undefined`/`null`/空串参数不发送；外�
 | 资源 | `/resources` | 已实现 | 技师/床位 Tab（类型写入 URL）；关键字 + 启停筛选；技师列表展示绑定用户；抽屉表单（类型创建后不可修改，技师从候选用下拉绑定、名称可留空默认取用户姓名，床位名称必填）；启停开关（停用二次确认）、删除二次确认（被引用时后端拒绝并提示） |
 | 预约列表 | `/reservations` | 已完成 | 状态快捷 Tab + 预约日期范围 + 关键词（预约号/核销码/手机号/昵称）筛选；核销码复制、行内核销 |
 | 预约详情 | `/reservations/:id` | 已完成 | 基本信息 + 状态时间线 + 操作栏 + 定金摘要 |
-| 定金流水 | `/deposits` | 占位 | 筛选 + 期间小计 + 只读列表 |
+| 定金流水 | `/deposits` | 已实现 | 状态快捷 Tab + 流水创建日期范围 + 关键字（支付订单号/平台交易号/预约单号/手机号/昵称）筛选（写入 URL）；期间小计（流水笔数 / 收款 / 退款 / 净额，整数分汇总当前筛选全部流水）；只读列表（流水号、交易号、预约号、顾客、金额、状态、支付与退款时间），行展开显示关联预约摘要并可跳转预约详情；不提供手动改状态 |
 | 审计日志 | `/audit-logs` | 占位 | 动作类型/日期/操作人筛选，详情抽屉，只读 |
 
 ## 10. 交互规范

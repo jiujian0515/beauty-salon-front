@@ -1,3 +1,10 @@
+/*
+ * @Author: liukui
+ * @Date: 2026-11-18 03:51:04
+ * @LastEditors: liukui
+ * @LastEditTime: 2026-12-26 02:53:08
+ * @Description:
+ */
 import {
   AppstoreOutlined,
   AuditOutlined,
@@ -21,8 +28,8 @@ export interface RouteMeta {
 
 /** 导航与路由共用的元信息：菜单直接由本表派生 */
 export const ROUTE_META: readonly RouteMeta[] = [
-  { path: '/calendar', label: '日历', icon: <CalendarOutlined /> },
   { path: '/dashboard', label: '今日概览', icon: <DashboardOutlined /> },
+  { path: '/calendar', label: '日历', icon: <CalendarOutlined /> },
   { path: '/reservations', label: '预约单', icon: <UnorderedListOutlined /> },
   { path: '/schedules', label: '排班', icon: <ScheduleOutlined /> },
   { path: '/services', label: '服务项目', icon: <ScissorOutlined /> },

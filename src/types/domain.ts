@@ -69,6 +69,19 @@ export const DEPOSIT_STATUS = {
 
 export type DepositStatus = (typeof DEPOSIT_STATUS)[keyof typeof DEPOSIT_STATUS]
 
+const DEPOSIT_STATUS_MAP: Record<DepositStatus, true> = {
+  PENDING: true,
+  SUCCESS: true,
+  REFUNDED: true,
+  FAILED: true,
+  EXPIRED: true,
+}
+
+/** 判断后端返回的状态是否为已定义的定金流水状态 */
+export function isDepositStatus(value: string | null | undefined): value is DepositStatus {
+  return value !== null && value !== undefined && value in DEPOSIT_STATUS_MAP
+}
+
 export type ReservationAction = 'view' | 'checkin' | 'checkin-force' | 'cancel'
 
 export type SlotState = 'available' | 'full' | 'locked' | 'tooSoon' | 'past'

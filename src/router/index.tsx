@@ -1,3 +1,10 @@
+/*
+ * @Author: liukui
+ * @Date: 2026-11-18 03:51:04
+ * @LastEditors: liukui
+ * @LastEditTime: 2026-12-26 02:52:46
+ * @Description:
+ */
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -33,8 +40,8 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Navigate to="/calendar" replace /> },
-      { path: 'calendar', lazy: page(() => import('@/pages/calendar')) },
       { path: 'dashboard', lazy: page(() => import('@/pages/dashboard')) },
+      { path: 'calendar', lazy: page(() => import('@/pages/calendar')) },
       { path: 'reservations', lazy: page(() => import('@/pages/reservation')) },
       { path: 'reservations/:id', lazy: page(() => import('@/pages/reservation/detail')) },
       { path: 'schedules', lazy: page(() => import('@/pages/schedule')) },
