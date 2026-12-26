@@ -3,7 +3,7 @@ name: Deploy Frontend
 on:
   push:
     branches: ['main', 'master']
-  workflow_dispatch: # 支持手动触发，方便首次测试
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -19,7 +19,7 @@ jobs:
       - name: 安装 Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # 文档要求 ≥ 20.19，若依的 18 不行
+          node-version: '22'
           cache: 'pnpm'
 
       - name: 安装依赖并构建
@@ -35,8 +35,8 @@ jobs:
           key: ${{ secrets.SERVER_SSH_KEY }}
           source: 'dist/**'
           target: '/tmp/beauty-dist'
-          strip_components: 1 # 去掉 dist 这一层，直接把内容放 target 下
-          rm: true # 上传前清空 target，避免旧 hash 文件残留
+          strip_components: 1
+          rm: true
 
       - name: 同步到挂载目录并清理
         uses: appleboy/ssh-action@v1.0.3
@@ -47,13 +47,8 @@ jobs:
           script: |
             set -e
             mkdir -p /opt/beauty-salon/frontend/dist
-
-            # 关键：不能 rm 目录本身再 mv，否则 inode 变了，容器挂载看不到新文件
-            # 必须在原目录内清空内容再拷贝
             find /opt/beauty-salon/frontend/dist -mindepth 1 -maxdepth 1 -exec rm -rf {} +
             cp -a /tmp/beauty-dist/. /opt/beauty-salon/frontend/dist/
             chmod -R a+rX /opt/beauty-salon/frontend/dist
             rm -rf /tmp/beauty-dist
-
-            # 静态文件替换后其实不用 reload；容器在就顺带刷新一下
             docker exec beauty-nginx nginx -s reload || true
