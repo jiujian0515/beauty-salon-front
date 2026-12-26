@@ -1,0 +1,61 @@
+name: Deploy Frontend
+
+on:
+  push:
+    branches: ['main', 'master']
+  workflow_dispatch: # 支持手动触发，方便首次测试
+
+jobs:
+  build-and-deploy:
+    if: contains(github.event.head_commit.message, '[deploy]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20' # 文档要求 ≥ 20.19，若依的 18 不行
+          cache: 'pnpm'
+
+      - name: 安装依赖并构建
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: 上传 dist 到服务器临时目录
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: 'dist/**'
+          target: '/tmp/beauty-dist'
+          strip_components: 1 # 去掉 dist 这一层，直接把内容放 target 下
+          rm: true # 上传前清空 target，避免旧 hash 文件残留
+
+      - name: 同步到挂载目录并清理
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+            mkdir -p /opt/beauty-salon/frontend/dist
+
+            # 关键：不能 rm 目录本身再 mv，否则 inode 变了，容器挂载看不到新文件
+            # 必须在原目录内清空内容再拷贝
+            find /opt/beauty-salon/frontend/dist -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+            cp -a /tmp/beauty-dist/. /opt/beauty-salon/frontend/dist/
+            chmod -R a+rX /opt/beauty-salon/frontend/dist
+            rm -rf /tmp/beauty-dist
+
+            # 静态文件替换后其实不用 reload；容器在就顺带刷新一下
+            docker exec beauty-nginx nginx -s reload || true
